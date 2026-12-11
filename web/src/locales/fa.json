@@ -19,7 +19,10 @@
     "noAccount": "حساب کاربری ندارید؟",
     "or": "یا",
     "english": "English",
-    "persian": "فارسی"
+    "persian": "فارسی",
+    "versionLabel": "نسخه",
+    "versionSynced": "نسخه رابط کاربری و سرور همگام است",
+    "versionMismatch": "نسخه رابط کاربری و سرور متفاوت است"
   },
   "nav": {
     "overview": "نمای کلی",

@@ -3,6 +3,8 @@ import { verifyJwt } from "./auth/jwt.js";
 import { handleGoogleAuthStart, handleGoogleAuthCallback } from "./auth/google.js";
 import { sendTelegramMessage } from "./providers/telegram.js";
 import { triggerCoolifyDeploy } from "./providers/coolify.js";
+import { handleAiProxy } from "./providers/ai-proxy.js";
+import { APP_VERSION } from "./version.js";
 
 function jsonResponse(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
@@ -15,7 +17,8 @@ function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-goog-api-key",
+    "Access-Control-Expose-Headers": "X-Proxy-Error",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -44,7 +47,7 @@ export default {
 
     // Health check endpoint
     if (request.method === "GET" && path === "/") {
-      return jsonResponse({ ok: true, service: "cloudflare-notify" }, 200, headers);
+      return jsonResponse({ ok: true, service: "cloudflare-notify", version: APP_VERSION }, 200, headers);
     }
 
     // Google OAuth: start login / signup
@@ -219,6 +222,11 @@ export default {
       } catch {
         return jsonResponse({ ok: false, error: "Failed to forward update to backend" }, 502, headers);
       }
+    }
+
+    // Secure Reverse Proxy for allowlisted AI providers (/ai-proxy/:provider/*)
+    if (path.startsWith("/ai-proxy/")) {
+      return handleAiProxy(request, env, url, headers);
     }
 
     // Secure Reverse Proxy for all Telegram API methods (getMe, getChat, sendMessage, etc.)

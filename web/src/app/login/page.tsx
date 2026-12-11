@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n, LanguageSwitcher } from "@/lib/i18n";
+import { VersionBadge } from "@/components/version-badge";
 import { Lock, Phone, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 
 export default function LoginPage() {
@@ -121,6 +122,10 @@ export default function LoginPage() {
             {t("common.register")}
           </Link>
         </p>
+      </div>
+
+      <div className="mt-4">
+        <VersionBadge variant="compact" />
       </div>
     </div>
   );

@@ -19,7 +19,10 @@
     "noAccount": "Don't have an account?",
     "or": "or",
     "english": "English",
-    "persian": "فارسی"
+    "persian": "فارسی",
+    "versionLabel": "Version",
+    "versionSynced": "Web and server versions match",
+    "versionMismatch": "Web and server versions differ"
   },
   "nav": {
     "overview": "Overview",

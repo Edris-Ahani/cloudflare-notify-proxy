@@ -54,6 +54,14 @@ export async function fetchApi<T = any>(
 
 // Authentication API methods
 export const api = {
+  system: {
+    version: () =>
+      fetchApi<{ version: string; service: string }>("/version", {
+        method: "GET",
+        token: null,
+        cache: "no-store",
+      }),
+  },
   auth: {
     register: (body: { phoneNumber: string; password: string }) =>
       fetchApi("/auth/register", { method: "POST", body: JSON.stringify(body) }),

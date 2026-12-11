@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+
+# Automatically increment patch version by 1 whenever tracked source code changes.
+node scripts/version.mjs --auto
+
+git add version.json package.json src/version.js backend/src/version.ts web/src/lib/version.ts

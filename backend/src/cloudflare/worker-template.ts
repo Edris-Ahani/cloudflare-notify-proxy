@@ -1,6 +1,131 @@
 // Standalone Cloudflare Worker script template deployed to user's Cloudflare account
+import { APP_VERSION } from "../version";
 
 export const WORKER_SCRIPT_TEMPLATE = `
+const WORKER_VERSION = "${APP_VERSION}";
+const AI_UPSTREAMS = Object.freeze({
+  gemini: Object.freeze({
+    origin: "https://generativelanguage.googleapis.com",
+    allowedMethods: ["POST"],
+    allowedPathPattern: /^\\/v1(?:beta)?\\/models\\/[A-Za-z0-9._-]+:(?:generateContent|streamGenerateContent)$/,
+    requiredHeaders: ["x-goog-api-key"],
+    forwardHeaders: ["content-type", "x-goog-api-key", "accept"],
+    allowedQueryParams: ["alt"],
+  }),
+});
+const FORWARDED_AI_RESPONSE_HEADERS = ["content-type", "cache-control", "retry-after", "x-request-id"];
+
+function proxyErrorResponse(status, code, message, extraHeaders = {}) {
+  return new Response(JSON.stringify({ ok: false, error: message }), {
+    status,
+    headers: { "Content-Type": "application/json", "X-Proxy-Error": code, ...extraHeaders },
+  });
+}
+
+function hasUnsafePathSequence(rawPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawPath);
+  } catch {
+    return true;
+  }
+  return (
+    rawPath.includes("..") ||
+    decoded.includes("..") ||
+    rawPath.includes("\\\\") ||
+    decoded.includes("\\\\") ||
+    rawPath.includes("//") ||
+    decoded.includes("//") ||
+    rawPath.includes("@") ||
+    decoded.includes("@")
+  );
+}
+
+function buildSanitizedQuery(searchParams, allowedParams) {
+  const allowed = new Set(allowedParams);
+  const filtered = new URLSearchParams();
+  for (const [key, value] of searchParams.entries()) {
+    if (!allowed.has(key)) {
+      return null;
+    }
+    filtered.append(key, value);
+  }
+  const serialized = filtered.toString();
+  return serialized ? "?" + serialized : "";
+}
+
+async function handleAiProxy(request, env, url, extraHeaders) {
+  if (!verifyApiKey(request, env)) {
+    return proxyErrorResponse(401, "unauthorized", "Unauthorized", extraHeaders);
+  }
+
+  const remainder = url.pathname.slice("/ai-proxy/".length);
+  const slashIndex = remainder.indexOf("/");
+  if (slashIndex <= 0) {
+    return proxyErrorResponse(400, "invalid_path", "Expected path format: /ai-proxy/<provider>/<upstream-path>", extraHeaders);
+  }
+
+  const providerName = remainder.slice(0, slashIndex).toLowerCase();
+  const upstream = AI_UPSTREAMS[providerName];
+  if (!upstream) {
+    return proxyErrorResponse(404, "unsupported_provider", "AI proxy provider is not supported", extraHeaders);
+  }
+
+  if (!upstream.allowedMethods.includes(request.method)) {
+    return proxyErrorResponse(405, "method_not_allowed", "HTTP method is not allowed", extraHeaders);
+  }
+
+  const upstreamPath = remainder.slice(slashIndex);
+  if (hasUnsafePathSequence(upstreamPath) || !upstream.allowedPathPattern.test(upstreamPath)) {
+    return proxyErrorResponse(400, "invalid_path", "Requested upstream path is not permitted", extraHeaders);
+  }
+
+  const sanitizedQuery = buildSanitizedQuery(url.searchParams, upstream.allowedQueryParams);
+  if (sanitizedQuery === null) {
+    return proxyErrorResponse(400, "invalid_query", "Requested query parameter is not permitted", extraHeaders);
+  }
+
+  for (const headerName of upstream.requiredHeaders) {
+    const value = request.headers.get(headerName);
+    if (!value || !value.trim()) {
+      return proxyErrorResponse(400, "missing_provider_key", "Missing required provider key header", extraHeaders);
+    }
+  }
+
+  const forwardHeaders = new Headers();
+  for (const headerName of upstream.forwardHeaders) {
+    const value = request.headers.get(headerName);
+    if (value) {
+      forwardHeaders.set(headerName, value);
+    }
+  }
+
+  const targetUrl = upstream.origin + upstreamPath + sanitizedQuery;
+  let upstreamResp;
+  try {
+    upstreamResp = await fetch(targetUrl, {
+      method: request.method,
+      headers: forwardHeaders,
+      body: request.body,
+      redirect: "manual",
+    });
+  } catch {
+    return proxyErrorResponse(502, "upstream_unreachable", "Failed to reach upstream AI provider", extraHeaders);
+  }
+
+  const responseHeaders = new Headers(extraHeaders);
+  for (const headerName of FORWARDED_AI_RESPONSE_HEADERS) {
+    const value = upstreamResp.headers.get(headerName);
+    if (value) {
+      responseHeaders.set(headerName, value);
+    }
+  }
+
+  return new Response(upstreamResp.body, {
+    status: upstreamResp.status,
+    headers: responseHeaders,
+  });
+}
 function jsonResponse(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
@@ -12,7 +137,8 @@ function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-goog-api-key",
+    "Access-Control-Expose-Headers": "X-Proxy-Error",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -98,7 +224,12 @@ export default {
     }
 
     if (request.method === "GET" && path === "/") {
-      return jsonResponse({ ok: true, service: "cloudflare-notify-worker" }, 200, headers);
+      return jsonResponse({ ok: true, service: "cloudflare-notify-worker", version: WORKER_VERSION }, 200, headers);
+    }
+
+    // Secure Reverse Proxy for allowlisted AI providers (/ai-proxy/:provider/*)
+    if (path.startsWith("/ai-proxy/")) {
+      return handleAiProxy(request, env, url, headers);
     }
 
     // Inbound Webhook Proxy from Telegram to Backend (Telegram -> Cloudflare Worker -> Backend)

@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n, LanguageSwitcher } from "@/lib/i18n";
+import { VersionBadge } from "@/components/version-badge";
 import {
   LayoutDashboard,
   Cloud,
@@ -98,6 +99,7 @@ export default function DashboardLayout({
         </nav>
 
         <div className="p-4 border-t border-slate-800">
+          <VersionBadge variant="sidebar" />
           <div className="px-3 py-2 mb-2 rounded-lg bg-slate-950 border border-slate-800/80 flex items-center gap-2 text-xs text-slate-400">
             <Phone className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
             <span className="truncate font-mono" dir="ltr">{user.phoneNumber}</span>

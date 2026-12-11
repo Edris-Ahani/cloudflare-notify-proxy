@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n, LanguageSwitcher } from "@/lib/i18n";
+import { VersionBadge } from "@/components/version-badge";
 import Link from "next/link";
 import { Send, Zap, Shield, Cloud } from "lucide-react";
 
@@ -29,6 +30,7 @@ export default function Home() {
           <span className="font-bold text-lg text-white tracking-tight">
             {t("common.appName", "CF Notify")}
           </span>
+          <VersionBadge variant="compact" />
         </div>
 
         <div className="flex items-center gap-3">

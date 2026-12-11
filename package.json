@@ -1,6 +1,6 @@
 {
   "name": "cloudflare-notify",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A notification proxy for Cloudflare Workers",
   "main": "src/index.js",
   "engines": {
@@ -9,9 +9,14 @@
   },
   "scripts": {
     "dev": "wrangler dev",
+    "predeploy": "node scripts/version.mjs --auto",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",
-    "generate-key": "node scripts/generate-key.js"
+    "generate-key": "node scripts/generate-key.js",
+    "version:auto": "node scripts/version.mjs --auto",
+    "version:bump": "node scripts/version.mjs --bump patch",
+    "version:check": "node scripts/version.mjs --check",
+    "hooks:install": "node scripts/install-git-hooks.mjs"
   },
   "devDependencies": {
     "wrangler": "^3.0.0"
