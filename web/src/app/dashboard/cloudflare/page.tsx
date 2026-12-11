@@ -101,8 +101,8 @@ export default function CloudflareDashboardPage() {
 
     try {
       const res = await api.cloudflare.deployWorker({
-        botId: selectedBotId,
-        defaultChatId: defaultChatId || undefined,
+        botId: selectedBotId || undefined,
+        defaultChatId: selectedBotId && defaultChatId ? defaultChatId : undefined,
         scriptName: scriptName || undefined,
       });
       setDeploySuccess(`Worker '${res.deployment.scriptName}' successfully deployed!`);
@@ -254,6 +254,7 @@ export default function CloudflareDashboardPage() {
                   onChange={(e) => setSelectedBotId(e.target.value)}
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                 >
+                  <option value="">{t("cloudflare.noBotOption")}</option>
                   {user.telegramBots.map((bot) => (
                     <option key={bot.id} value={bot.id}>
                       {bot.botName} (@{bot.botUsername})
@@ -261,27 +262,29 @@ export default function CloudflareDashboardPage() {
                   ))}
                 </select>
               ) : (
-                <p className="text-xs text-amber-400 py-1">
+                <p className="text-xs text-slate-400 py-1">
                   {t("cloudflare.noBotsRegistered")}
                 </p>
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t("cloudflare.defaultChatIdLabel")}
-              </label>
-              <input
-                type="text"
-                dir={isRtl ? (defaultChatId ? "ltr" : "rtl") : "ltr"}
-                value={defaultChatId}
-                onChange={(e) => setDefaultChatId(e.target.value)}
-                placeholder={t("cloudflare.defaultChatIdPlaceholder")}
-                className={`w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white font-mono placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm ${
-                  isRtl ? (defaultChatId ? "text-left" : "text-right") : "text-left"
-                }`}
-              />
-            </div>
+            {selectedBotId && (
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  {t("cloudflare.defaultChatIdLabel")}
+                </label>
+                <input
+                  type="text"
+                  dir={isRtl ? (defaultChatId ? "ltr" : "rtl") : "ltr"}
+                  value={defaultChatId}
+                  onChange={(e) => setDefaultChatId(e.target.value)}
+                  placeholder={t("cloudflare.defaultChatIdPlaceholder")}
+                  className={`w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white font-mono placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm ${
+                    isRtl ? (defaultChatId ? "text-left" : "text-right") : "text-left"
+                  }`}
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
@@ -301,7 +304,7 @@ export default function CloudflareDashboardPage() {
 
             <button
               type="submit"
-              disabled={isDeploying || !user?.cloudflareConfig || !user?.telegramBots?.length}
+              disabled={isDeploying || !user?.cloudflareConfig}
               className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-medium text-sm transition-all flex items-center justify-center gap-2"
             >
               {isDeploying ? (

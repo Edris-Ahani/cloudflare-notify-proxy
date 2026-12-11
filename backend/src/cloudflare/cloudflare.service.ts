@@ -86,19 +86,23 @@ export class CloudflareService {
       cfConfig.apiTokenTag
     );
 
-    // 2. Retrieve user's Telegram Bot
-    const bot = await this.prisma.telegramBot.findFirst({
-      where: { id: dto.botId, userId },
-    });
-    if (!bot) {
-      throw new NotFoundException("Telegram bot not found");
-    }
+    // 2. Optionally retrieve user's Telegram Bot (not required for Gemini AI / Google proxy workers)
+    let telegramBotToken: string | null = null;
+    const requestedBotId = dto.botId?.trim();
+    if (requestedBotId) {
+      const bot = await this.prisma.telegramBot.findFirst({
+        where: { id: requestedBotId, userId },
+      });
+      if (!bot) {
+        throw new NotFoundException("Telegram bot not found");
+      }
 
-    const telegramBotToken = this.crypto.decrypt(
-      bot.botTokenEncrypted,
-      bot.botTokenIv,
-      bot.botTokenTag
-    );
+      telegramBotToken = this.crypto.decrypt(
+        bot.botTokenEncrypted,
+        bot.botTokenIv,
+        bot.botTokenTag
+      );
+    }
 
     // 3. Generate script name & secret key
     const uniqueSuffix = crypto.randomBytes(3).toString("hex");
@@ -146,7 +150,9 @@ export class CloudflareService {
     }
 
     // 5. Set Worker Secrets
-    await this.setWorkerSecret(cfConfig.accountId, apiToken, scriptName, "TELEGRAM_BOT_TOKEN", telegramBotToken);
+    if (telegramBotToken) {
+      await this.setWorkerSecret(cfConfig.accountId, apiToken, scriptName, "TELEGRAM_BOT_TOKEN", telegramBotToken);
+    }
     await this.setWorkerSecret(cfConfig.accountId, apiToken, scriptName, "API_SECRET_KEY", apiSecretKey);
 
     // Optional: Inject Google OAuth secrets if configured by user

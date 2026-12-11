@@ -108,7 +108,7 @@ export const api = {
     saveConfig: (body: { accountId: string; apiToken: string }) =>
       fetchApi("/cloudflare/config", { method: "POST", body: JSON.stringify(body) }),
     getConfig: () => fetchApi("/cloudflare/config", { method: "GET" }),
-    deployWorker: (body: { botId: string; defaultChatId?: string; scriptName?: string }) =>
+    deployWorker: (body: { botId?: string; defaultChatId?: string; scriptName?: string }) =>
       fetchApi("/cloudflare/deploy-worker", { method: "POST", body: JSON.stringify(body) }),
     listDeployments: () => fetchApi("/cloudflare/deployments", { method: "GET" }),
     deleteDeployment: (id: string) => fetchApi(`/cloudflare/deployments/${id}`, { method: "DELETE" }),
